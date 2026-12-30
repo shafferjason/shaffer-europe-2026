@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Notes</title>
+<style>
+html,body{margin:0;height:100%;background:#fff;color:#222;font:17px/1.5 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+#n{padding:24px}
+#p{display:none;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body.k{background:#000;color:#9a9a9a}
+.k #n{display:none}.k #p{display:flex}
+button{font:inherit;font-size:19px;color:#fff;background:#2b2b2b;border:0;border-radius:14px;min-height:56px;padding:0 34px}
+button.q{background:none;color:#9a9a9a;font-size:16px;min-height:44px;padding:0 20px}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+video{display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;object-fit:contain;background:#000}
+.v video{display:block}.v #p,.h #p{display:none}
+</style>
+</head>
+<body>
+<div id="n">Page not found</div>
+<div id="p"><div id="s" role="status"></div><button id="go" hidden></button><button id="re" class="q" hidden>From the beginning</button></div>
+<video id="v" playsinline controls controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" preload="auto"></video>
+<script>
+(async () => {
+  const h = location.hash.slice(1); if (!/^[\w-]{43}$/.test(h)) return;
+  const $ = i => document.getElementById(i), B = document.body, v = $('v'), S = $('s'), go = $('go'), re = $('re');
+  B.className = 'k'; S.textContent = 'One moment';
+  let key; try { key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); } catch (e) { S.textContent = 'This browser cannot open the page.'; return; }
+  let cache = null; try { cache = await caches.open('n1'); } catch (e) {}
+  try { navigator.serviceWorker && navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  const wait = t => new Promise(f => setTimeout(f, t));
+  const get = async u => {
+    if (cache) { const m = await cache.match(u); if (m) return m.arrayBuffer(); }
+    for (let i = 0; ; i++) try {
+      const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+      const b = await r.arrayBuffer(); if (cache) try { await cache.put(u, new Response(b.slice(0))); } catch (e) {} return b;
+    } catch (e) { if (i > 7) throw e; await wait(900 * (i + 1)); }
+  };
+  let m = null;
+  try { const r = await fetch('m.json', { cache: 'no-store' }); if (!r.ok) throw 0; m = await r.json(); if (cache) cache.put('m.json', new Response(JSON.stringify(m))).catch(() => {}); }
+  catch (e) { const q = cache && await cache.match('m.json'); if (q) m = await q.json(); }
+  if (!m) { S.textContent = 'No connection. Open the page again later.'; return; }
+  if (cache) try { for (const q of await cache.keys()) { const u = new URL(q.url).pathname; if (u.endsWith('.bin') && !u.includes('/' + m.d + '/')) cache.delete(q); } } catch (e) {}
+  const P = []; let done = 0, next = 0, bad = false; const show = () => { S.textContent = 'Loading ' + Math.round(100 * done / m.n) + ' %'; }; show();
+  const one = async i => { const b = new Uint8Array(await get(m.d + '/' + i + '.bin')); P[i] = new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new Uint8Array([i]) }, key, b.subarray(12))]); done++; show(); };
+  const run = async () => { while (next < m.n && !bad) await one(next++); };
+  try { await Promise.all([run(), run(), run()]); } catch (e) { bad = true; S.textContent = e && e.name === 'OperationError' ? 'This link is not complete.' : 'The connection broke off. Open the page again, it goes on from here.'; return; }
+  const film = new Blob(P, { type: 'video/mp4' }), K = 't' + m.d; let url = null, from = 0;
+  const at = () => { try { return +(localStorage.getItem(K) || 0); } catch (e) { return from; } }, keep = t => { from = t; try { localStorage.setItem(K, t); } catch (e) {} };
+  const fmt = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  const ready = () => { const t = at(); S.textContent = cache ? 'Saved on this phone' : 'Ready'; go.textContent = t > 3 ? 'Continue at ' + fmt(t) : 'Play'; go.hidden = false; re.hidden = !(t > 3); };
+  const open = t => { url = URL.createObjectURL(film); v.src = url; B.className = 'k v'; v.onloadedmetadata = () => { if (t > 3) v.currentTime = Math.max(0, t - 2); }; const p = v.play(); if (p) p.catch(() => {}); };
+  const close = () => { if (!url) return; v.pause(); if (v.currentTime > 1 && !v.ended) keep(v.currentTime); try { if (v.webkitDisplayingFullscreen) v.webkitExitFullscreen(); } catch (e) {} v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); url = null; B.className = 'k'; ready(); };
+  go.onclick = () => open(at()); re.onclick = () => { keep(0); open(0); };
+  let last = 0; v.ontimeupdate = () => { if (url && v.currentTime > 1 && Math.abs(v.currentTime - last) > 1) { last = v.currentTime; keep(last); } };
+  v.onended = () => { keep(0); v.currentTime = 0; const u = url; if (u) { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); url = null; B.className = 'k'; ready(); } };
+  v.addEventListener('webkitpresentationmodechanged', () => { if (v.webkitPresentationMode === 'picture-in-picture') { try { v.webkitSetPresentationMode('inline'); } catch (e) {} close(); } });
+  const H = document.documentElement.classList, away = () => { H.add('h'); close(); }, back = () => { if (!document.hidden) H.remove('h'); };
+  document.addEventListener('visibilitychange', () => { document.hidden ? away() : back(); }); addEventListener('pagehide', away); addEventListener('pageshow', back); addEventListener('focus', back);
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Notes' }); } catch (e) {}
+  ready();
+})();
+</script>
+</body>
+</html>
